@@ -1,0 +1,2 @@
+# Run daily SQLite backup & disk health check at 03:30 UTC
+30 3 * * * /srv/my-app/.venv/bin/python /srv/my-app/health_monitor.py >> /var/log/my-app-backup.log 2>&1

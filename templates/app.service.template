@@ -1,0 +1,18 @@
+[Unit]
+Description=Python Service (Managed by systemd)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/my-app
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/my-app/.venv/bin/python /srv/my-app/main.py
+Restart=always
+RestartSec=10
+MemoryMax=256M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
