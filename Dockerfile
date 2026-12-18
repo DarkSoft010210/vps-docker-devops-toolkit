@@ -1,0 +1,6 @@
+FROM python:3.13-slim
+WORKDIR /work
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY src/ src/
+USER 65534:65534
+CMD ["python", "-m", "src.drill"]

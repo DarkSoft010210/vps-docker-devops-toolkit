@@ -1,2 +1,5 @@
-# Run daily SQLite backup & disk health check at 03:30 UTC
-30 3 * * * /srv/my-app/.venv/bin/python /srv/my-app/health_monitor.py >> /var/log/my-app-backup.log 2>&1
+# Example only. The schedule follows the cron host's timezone.
+# The service user needs read access to the live SQLite database and write access to this backup directory.
+# No rotation unless --keep N is explicitly chosen. Schedule one writer per source.
+30 3 * * * cd /srv/sqlite-tools && /srv/sqlite-tools/.venv/bin/python -m src.snapshot_cli capture /srv/my-app/data/orders.db /srv/backups/orders
+45 3 * * * cd /srv/sqlite-tools && /srv/sqlite-tools/.venv/bin/python -m src.snapshot_cli disk /srv/backups/orders --limit 85

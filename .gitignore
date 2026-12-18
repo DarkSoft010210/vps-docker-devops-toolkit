@@ -7,3 +7,10 @@ __pycache__/
 data/
 *.db
 *.log
+*.db-*
+*.db.json
+*.sqlite
+*.sqlite3
+.ruff_cache/
+.snapshot-*/
+.restore-*/

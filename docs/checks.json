@@ -1,0 +1,121 @@
+{
+  "exercise": "sqlite-orders-v1",
+  "reference": [
+    {
+      "id": "A-1041",
+      "status": "paid",
+      "rub": 1450
+    },
+    {
+      "id": "A-1042",
+      "status": "cancelled",
+      "rub": 2750
+    },
+    {
+      "id": "A-1043",
+      "status": "shipped",
+      "rub": 8800
+    },
+    {
+      "id": "A-1044",
+      "status": "paid",
+      "rub": 2650
+    },
+    {
+      "id": "A-1045",
+      "status": "paid",
+      "rub": 4100
+    },
+    {
+      "id": "A-1046",
+      "status": "paid",
+      "rub": 5800
+    },
+    {
+      "id": "A-1047",
+      "status": "paid",
+      "rub": 3200
+    }
+  ],
+  "runs": [
+    {
+      "time": "08:40",
+      "expected": 12288,
+      "bytes": 12288,
+      "sha256": "8005e7f5a717faaecd5d7db21263a32e6c301ab2507c937f3af24d42945bf032",
+      "count": 4,
+      "failure": null,
+      "orders": [
+        {
+          "id": "A-1041",
+          "status": "paid",
+          "rub": 1450
+        },
+        {
+          "id": "A-1042",
+          "status": "paid",
+          "rub": 2750
+        },
+        {
+          "id": "A-1043",
+          "status": "paid",
+          "rub": 8800
+        },
+        {
+          "id": "A-1044",
+          "status": "paid",
+          "rub": 2650
+        }
+      ]
+    },
+    {
+      "time": "09:05",
+      "expected": 12288,
+      "bytes": 12288,
+      "sha256": "65ff39176fb2c0d7286c24b8e42141d65825c2ef18f5e48e8361cca742af5b0f",
+      "count": 6,
+      "failure": null,
+      "orders": [
+        {
+          "id": "A-1041",
+          "status": "paid",
+          "rub": 1450
+        },
+        {
+          "id": "A-1042",
+          "status": "cancelled",
+          "rub": 2750
+        },
+        {
+          "id": "A-1043",
+          "status": "paid",
+          "rub": 8800
+        },
+        {
+          "id": "A-1044",
+          "status": "paid",
+          "rub": 2650
+        },
+        {
+          "id": "A-1045",
+          "status": "paid",
+          "rub": 4100
+        },
+        {
+          "id": "A-1046",
+          "status": "paid",
+          "rub": 5800
+        }
+      ]
+    },
+    {
+      "time": "09:20",
+      "expected": 12288,
+      "bytes": 6144,
+      "sha256": "f59431a379e0bb4df6a9a9df60b13dad511671947b9a0b89472da270d42f692f",
+      "count": 7,
+      "failure": "size",
+      "orders": []
+    }
+  ]
+}

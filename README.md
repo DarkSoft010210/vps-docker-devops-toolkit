@@ -1,15 +1,93 @@
-# Linux VPS & Docker Deployment Toolkit (Systemd, Nginx, SSL, Backups)
+# Снимок — резервные копии SQLite и проверка восстановления
 
-![Tests](https://img.shields.io/badge/pytest-1_passed-2ea44f?style=flat-square&logo=pytest&logoColor=white)
-![Linux VPS](https://img.shields.io/badge/Ubuntu_VPS_%7C_systemd_%7C_cron-E95420?style=flat-square&logo=ubuntu&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker_%26_Nginx_SSL-2496ED?style=flat-square&logo=docker&logoColor=white)
+**[Открыть учебный сбой](https://darksoft010210.github.io/vps-docker-devops-toolkit/)** · [Сразу к сверке заказов](https://darksoft010210.github.io/vps-docker-devops-toolkit/?copy=0905) · [Результаты запуска](docs/checks.json) · [English](#english)
 
-Reusable DevOps starter toolkit for **deploying Python bots, scrapers, and web services onto Linux VPS 24/7**:
-- **WAL-Safe Online SQLite Backup & Rotation (`src/health_monitor.py`):** Zero-downtime DB snapshots with automatic retention pruning + disk health checks.
-- **Hardened `systemd` Unit Template (`templates/app.service.template`):** Auto-restart on crash, memory limits (`MemoryMax=256M`), journal logging.
-- **Cron Schedule Example (`templates/cron.backup.example`):** Drop-in daily backup automation.
+Утренний файл загрузился только наполовину. Из какой копии можно поднять базу и какие операции придётся перепроверить? Демо показывает результат восстановления во временном каталоге на вымышленных заказах.
+
+[![После восстановления шести заказов нужно сверить новый заказ и изменённый статус](docs/preview.png)](https://darksoft010210.github.io/vps-docker-devops-toolkit/?copy=0905)
+
+## Проверить пример за минуту
+
+Откройте копию за 09:20 и посмотрите размер. Пришло 6 КиБ из 12. Остальные проверки пропущены, файл не попал в рабочий каталог. Перейдите к 09:05 и откройте расхождения. Из семи заказов в журнале удалось восстановить шесть. Заказ A-1047 появился позже, у A-1043 изменился статус. Можно скачать все семь строк сверки в CSV.
+
+| Время в учебном журнале | Результат |
+|---|---|
+| 08:40 | Восстановлены 4 заказа, 5 отличий от журнала на 09:20 |
+| 09:05 | Восстановлены 6 заказов, 2 отличия, сумма без отменённых заказов 22 800 ₽ |
+| 09:20 | Получена только половина файла, восстановление остановлено до открытия SQLite |
+
+Сайт показывает [отчёт Python](docs/checks.json). Загрузки пользовательских баз и доступа к серверу на странице нет.
+
+## Воспроизвести без сервера
+
+Нужны Python 3.11+ и файловая система с поддержкой жёстких ссылок. Для [локальной проверки](src/drill.py) достаточно стандартной библиотеки. Первая команда печатает результат, вторая также сохраняет его в новый файл.
 
 ```bash
-pip install -r requirements.txt pytest
-pytest -v
+python -m src.drill
+python -m src.drill --json exercise.json
 ```
+
+Сценарий открывает временную базу в режиме WAL и создаёт три снимка. У третьего он намеренно обрывает перенос в отдельный каталог. После каждой попытки заново читает исходные заказы и проверяет, что они не изменились. Время в журнале задано для примера. На другой сборке SQLite размер и хеш файла могут отличаться.
+
+### Почему целый файл ещё не гарантирует полный список заказов
+
+Запустите [второй опыт](src/wal_example.py) командой `python -m src.wal_example`. Он работает только с временной базой и без аргументов. Первый заказ уже попал в основной файл. Второй подтверждён, но ещё хранится в [журнале WAL](https://www.sqlite.org/wal.html#the_wal_file). Третий виден только внутри незавершённой транзакции.
+
+| Что читаем | Результат проверки целостности | Заказы |
+|---|---|---|
+| Отдельно скопированный файл базы без WAL | OK | A-01 |
+| Снимок через [SQLite Backup API](https://www.sqlite.org/backup.html) после восстановления | OK | A-01 и A-02 |
+| Рабочая база после отката третьей операции | — | A-01 и A-02 |
+
+Обе копии прошли проверку структуры, но в первой пропал подтверждённый заказ. Поэтому после восстановления полезно отдельно сверить номера и статусы с журналом приложения. Копирование одного файла здесь воспроизводит ошибку на вымышленных данных.
+
+Для запуска в Docker выполните сборку из корня проекта. Для первой сборки понадобится загрузить базовый образ.
+
+```bash
+docker build -t sqlite-drill .
+docker run --rm --network none sqlite-drill
+```
+
+## Команды для своей тестовой базы
+
+Сначала работайте на копии данных. Замените имена файлов и каталогов на свои. Команда `capture` выводит путь готового снимка. Подставьте его вместо `SNAPSHOT.db` в следующие команды.
+
+```bash
+python -m src.snapshot_cli capture orders.db backups
+python -m src.snapshot_cli verify backups/SNAPSHOT.db
+python -m src.snapshot_cli restore backups/SNAPSHOT.db restored/orders.db
+python -m src.snapshot_cli disk backups --limit 85
+```
+
+- **Снятие копии.** [SQLite Online Backup API](https://www.sqlite.org/backup.html) переносит подтверждённые операции с учётом [WAL](https://www.sqlite.org/wal.html). Существующая база открывается только для чтения. Отсутствующий путь считается ошибкой.
+- **Сверка.** Рядом с файлом сохраняется JSON с размером, SHA-256 и числом записей в каждой таблице. Проверяются `integrity_check`, `foreign_key_check` и количество строк. Храните доверенную копию JSON отдельно. Хеш выявляет расхождения с ней, происхождение файла он не удостоверяет.
+- **Восстановление.** Сначала создаётся временная копия. После всех проверок утилита публикует её по новому пути с помощью жёсткой ссылки. Существующий файл, журнал или файлы WAL и SHM блокируют операцию. Переключение приложения на новую базу выполняется отдельно.
+- **Хранение.** В CLI старые копии по умолчанию остаются на месте. Параметр `--keep 7` включает удаление проверенных старых пар этого источника после успешного снимка. Файлы чужих баз, повреждённые пары и старый формат без JSON пропускаются. Для ротации используйте один процесс. В библиотечной функции `backup_sqlite_db` сохранено исходное значение `keep_last=7`.
+
+Демонстрация рассчитана на небольшие базы обычных таблиц. Полная сверка строк и ротация требуют чтения файлов. Для большого объёма заранее измерьте время на тестовой копии. Лимит этапа копирования — 60 секунд между началом и проверками прогресса. При остановке процесса или сбое диска проверяйте наличие обоих файлов вручную.
+
+## Объектное хранилище
+
+[Адаптер чтения](src/object_store.py) принимает настроенный клиент S3, имя бакета, ключ объекта и доверенный локальный JSON. Можно указать версию объекта. Единственный облачный вызов в адаптере — `GetObject`. Размер, запрошенная версия и загруженные байты сверяются до публикации файла. [Примеры с boto3](tests/test_object_store.py) выполняются с подменой ответов SDK. В них нет доступа к реальным бакетам.
+
+[Разбор работы с Object Storage](examples/object-storage.md) описывает границы проверки. Установка клиента и облачные запросы для основного демо не нужны.
+
+## Тесты и запуск по расписанию
+
+```bash
+python -m pip install pytest -r requirements-object-store.txt
+python -m pytest -q
+node --test tests/drill.test.mjs
+```
+
+Тесты проверяют в том числе незавершённую транзакцию, повреждение при том же размере файла, обрыв записи JSON и восемь одновременных попыток восстановления в одно место. Для JavaScript нужен Node.js 20+. Без boto3 пропускаются проверки S3.
+
+[Пример cron](templates/cron.backup.example) указывает команды для отдельного каталога утилиты. [Шаблон systemd](templates/app.service.template) относится к пользовательскому приложению. Измените пути и пользователя перед установкой. Скрипты ничего не регистрируют в системе автоматически.
+
+## English
+
+[Inspect the recovery drill](https://darksoft010210.github.io/vps-docker-devops-toolkit/?copy=0905). The most recent download is only half complete. An earlier snapshot restores six orders, leaving a new order and a changed status to reconcile against an independent list.
+
+Run `python -m src.drill` with Python 3.11+ on a filesystem that supports hard links. The exercise works offline and uses a temporary SQLite database. Standalone backups include a JSON manifest. Restores check length, SHA-256, database integrity, foreign keys and row counts before publishing a new file. The optional S3 adapter is tested against stubbed SDK responses.
+
+Run `python -m src.wal_example` to see why integrity alone is insufficient. A file-only copy passes SQLite checks but misses the second committed order. The online snapshot includes both committed orders and excludes the uncommitted third one.

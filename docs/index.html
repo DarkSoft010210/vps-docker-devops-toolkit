@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Снимок — проверка резервных копий SQLite</title>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Снимок — восстановление заказов из SQLite">
+  <meta property="og:description" content="Последняя копия загружена наполовину. Откройте предыдущую, сверьте семь заказов и скачайте расхождения в CSV.">
+  <meta property="og:url" content="https://darksoft010210.github.io/vps-docker-devops-toolkit/">
+  <meta property="og:image" content="https://darksoft010210.github.io/vps-docker-devops-toolkit/share.jpg">
+  <meta property="og:image:alt" content="Две полные резервные копии и одна прерванная загрузка">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="description" content="Разберите учебный сбой загрузки, выберите рабочую резервную копию и сверьте заказы после восстановления SQLite.">
+  <meta name="theme-color" content="#f6f6f2">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="./mark.svg" width="42" height="42" alt="">Снимок</div>
+      <span>Проверка копий SQLite</span>
+      <a href="https://github.com/DarkSoft010210/vps-docker-devops-toolkit">Код на GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Восстановление заказов</h1>
+        <p>Копия за 09:20 загрузилась не полностью. Выберите более раннюю и проверьте, какие заказы придётся сверить с журналом.</p>
+      </div>
+      <a class="download" href="./checks.json" download="sqlite-drill.json">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Скачать JSON
+      </a>
+    </div>
+    <p id="status" role="status">Загружаем результаты проверок…</p>
+    <div id="report" hidden>
+      <div class="timeline" role="group" aria-label="Резервные копии" id="timeline"></div>
+      <section id="check" aria-label="Проверка выбранной копии">
+        <div class="summary">
+          <div class="graphic" aria-hidden="true">
+            <svg viewBox="0 0 174 128" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+              <g stroke-width="1" opacity=".22" stroke-dasharray="3 4">
+                <path d="M3 32h165M3 96h165M35 2v124M133 2v124"/>
+              </g>
+              <path d="M35 28v67c0 28 98 28 98 0V28" fill="var(--shell)"/>
+              <path d="M35 73c0 28 98 28 98 0M35 51c0 28 98 28 98 0"/>
+              <ellipse cx="84" cy="28" rx="49" ry="19" fill="var(--top)"/>
+              <g stroke-width="4" stroke-linecap="round"><path d="M49 49v.6M49 71v.6M49 93v.6"/></g>
+              <circle cx="133" cy="93" r="24" fill="currentColor"/>
+              <g stroke="#fff" stroke-width="4.3" stroke-linecap="round">
+                <path class="cross" d="m125 85 16 16m0-16-16 16"/>
+                <path class="tick" d="m121 93 8 8 15-17"/>
+              </g>
+            </svg>
+          </div>
+          <div class="copy" aria-live="polite" aria-atomic="true">
+            <span id="fileName"></span>
+            <h2 id="outcome"></h2>
+            <p id="reason"></p>
+          </div>
+          <button type="button" class="pick" id="pick"></button>
+        </div>
+        <ol id="stages"></ol>
+        <details id="technical">
+          <summary>Параметры исходной копии</summary>
+          <dl id="params"></dl>
+        </details>
+      </section>
+      <section id="differences" aria-labelledby="audit-title" hidden>
+        <div class="heading">
+          <div>
+            <h2 id="audit-title">Сверка с журналом</h2>
+            <p id="audit-note"></p>
+          </div>
+          <a id="save" download="changes.csv">Скачать сверку CSV</a>
+        </div>
+        <div id="views" role="group" aria-label="Заказы для отображения">
+          <button type="button" id="diff" aria-pressed="true"></button>
+          <button type="button" id="all" aria-pressed="false"></button>
+        </div>
+        <div id="table" tabindex="0" role="region" aria-label="Результаты сверки">
+          <table>
+            <thead>
+              <tr><th>Заказ</th><th id="then">В копии</th><th>В журнале в 09:20</th><th>Сумма, ₽</th><th>Результат</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <div class="legend" id="legend">
+        <h2>Что случилось с копией?</h2>
+        <p>В учебном примере передача файла прервалась на середине. Даже такой файл может иметь правильное имя. Проверка размера останавливает восстановление до открытия базы.</p>
+      </div>
+    </div>
+  </main>
+  <footer class="wrap">
+    <span>Учебная база · Время указано для примера</span>
+    <span>Показаны результаты локального запуска Python. Данные сервера не меняются.</span>
+  </footer>
+  <noscript>Для просмотра включите JavaScript или скачайте JSON.</noscript>
+</body>
+</html>
