@@ -118,7 +118,8 @@ def restore_stream(stream: BinaryIO, manifest: Manifest, out: Path) -> Path:
     with TemporaryDirectory(dir=out.parent, prefix=".restore-") as directory:
         candidate = Path(directory) / "copy.db"
         total = 0
-        with candidate.open("xb") as file:
+        candidate.touch(mode=0o600, exist_ok=False)
+        with candidate.open("wb") as file:
             while chunk := stream.read(1024 * 1024):
                 total += len(chunk)
                 if total > manifest.size:

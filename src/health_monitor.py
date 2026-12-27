@@ -80,6 +80,7 @@ def backup_sqlite_db(src_db: Path, backup_dir: Path, *, keep_last: int | None = 
 
     with TemporaryDirectory(dir=backup_dir, prefix=".snapshot-") as directory:
         candidate = Path(directory) / target.name
+        candidate.touch(mode=0o600, exist_ok=False)
         # A live source must see its WAL. Do not set immutable=1 on this connection.
         with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as src:
             with closing(sqlite3.connect(candidate)) as dest:
@@ -87,6 +88,7 @@ def backup_sqlite_db(src_db: Path, backup_dir: Path, *, keep_last: int | None = 
                 dest.execute("PRAGMA journal_mode=DELETE").fetchone()
         info = Manifest.create(candidate, source_id)
         metadata = manifest_path(candidate)
+        metadata.touch(mode=0o600, exist_ok=False)
         metadata.write_text(info.dump(), encoding="utf-8")
         os.link(candidate, target)
         try:
